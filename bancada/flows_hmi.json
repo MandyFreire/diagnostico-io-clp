@@ -1,0 +1,257 @@
+[
+ {
+  "id": "tabh",
+  "type": "tab",
+  "label": "Supervisório"
+ },
+ {
+  "id": "base",
+  "type": "ui-base",
+  "name": "IHM",
+  "path": "/dashboard",
+  "includeClientData": true,
+  "acceptsClientConfig": [
+   "ui-notification",
+   "ui-control"
+  ],
+  "showPathInSidebar": false,
+  "showPageTitle": true,
+  "navigationStyle": "none",
+  "titleBarStyle": "default"
+ },
+ {
+  "id": "theme",
+  "type": "ui-theme",
+  "name": "Tema IHM",
+  "colors": {
+   "surface": "#2b3a4a",
+   "primary": "#3b8cff",
+   "bgPage": "#e9edf1",
+   "groupBg": "#ffffff",
+   "groupOutline": "#cfd6de"
+  },
+  "sizes": {
+   "density": "default",
+   "pagePadding": "12px",
+   "groupGap": "12px",
+   "groupBorderRadius": "6px",
+   "widgetGap": "12px"
+  }
+ },
+ {
+  "id": "page",
+  "type": "ui-page",
+  "name": "Transferência TQ-101 → TQ-102",
+  "ui": "base",
+  "path": "/transferencia",
+  "layout": "flex",
+  "theme": "theme",
+  "breakpoints": [
+   {
+    "name": "Default",
+    "px": "0",
+    "cols": "3"
+   },
+   {
+    "name": "Tablet",
+    "px": "576",
+    "cols": "6"
+   },
+   {
+    "name": "Small Desktop",
+    "px": "768",
+    "cols": "9"
+   },
+   {
+    "name": "Desktop",
+    "px": "1024",
+    "cols": "12"
+   }
+  ],
+  "order": 1,
+  "visible": "true",
+  "disabled": "false"
+ },
+ {
+  "id": "g1",
+  "type": "ui-group",
+  "name": "Sinais, equipamentos e diagnóstico",
+  "page": "page",
+  "width": "7",
+  "height": "1",
+  "order": 1,
+  "showTitle": true,
+  "visible": "true",
+  "disabled": "false",
+  "groupType": "default"
+ },
+ {
+  "id": "g2",
+  "type": "ui-group",
+  "name": "Tendências",
+  "page": "page",
+  "width": "5",
+  "height": "1",
+  "order": 2,
+  "showTitle": true,
+  "visible": "true",
+  "disabled": "false",
+  "groupType": "default"
+ },
+ {
+  "id": "ti",
+  "type": "inject",
+  "z": "tabh",
+  "name": "0,5 s",
+  "props": [],
+  "repeat": "0.5",
+  "once": true,
+  "onceDelay": 1,
+  "x": 110,
+  "y": 120,
+  "wires": [
+   [
+    "fp"
+   ]
+  ]
+ },
+ {
+  "id": "fp",
+  "type": "function",
+  "z": "tabh",
+  "name": "Leitura Modbus do controlador",
+  "func": "\nconst Modbus = global.get('Modbus'), net = global.get('net');\nlet c = context.get('c');\nif (!c) { const s = new net.Socket(); c = new Modbus.client.TCP(s, 1); s.on('error', e => node.status({fill:'red',shape:'ring',text:e.message})); s.connect({host:'127.0.0.1', port: Number(env.get('PORTA_CLP') || 5021)}); context.set('c', c); return null; }\ntry {\n  const v = (await c.readHoldingRegisters(0, 18)).response.body.valuesAsArray;\n  const br = s => s.replace('.', ',');\n  const q = n => n === 0 ? 'OK' : (n === 1 ? 'FALHA DE SINAL' : 'CONGELADO');\n  const al = ['LSLL-101 nível muito baixo: P-101 desligada','LSHH-102 nível muito alto: P-101 desligada','LT-101 falha de sinal (NE 43)','LT-101 suspeito de congelado','FT-101 falha de sinal: FIC-101 em manual','FV-101 desvio de posição','XV-101 falha ao abrir','XV-101 falha ao fechar','XV-101 fins de curso incoerentes','P-101 falha ao partir','P-101 falha ao parar','Discrepância LSLL-101 x LT-101','LT-102 falha de sinal (NE 43)'];\n  const ativos = al.filter((t, i) => (v[12] >> i) & 1);\n  msg.payload = {\n    sinais: [\n      { tag:'LT-101', desc:'Nível TQ-101', valor:br((v[0]/10).toFixed(1))+' %', q:q(v[15]) },\n      { tag:'FT-101', desc:'Vazão P-101', valor:br((v[1]/100).toFixed(2))+' m³/h', q:q(v[16]) },\n      { tag:'ZT-101', desc:'Posição FV-101', valor:br((v[2]/10).toFixed(1))+' %', q:'OK' },\n      { tag:'LT-102', desc:'Nível TQ-102', valor:br((v[3]/10).toFixed(1))+' %', q:q(v[17]) } ],\n    equip: [\n      { tag:'XV-101', estado: v[4] ? 'ABRIR' : 'FECHAR', fb: v[7] ? 'aberta' : (v[8] ? 'fechada' : 'em curso') },\n      { tag:'P-101', estado: v[5] ? 'LIGAR' : 'DESLIGAR', fb: v[9] ? 'em operação' : 'parada' },\n      { tag:'FIC-101', estado: v[13] ? 'AUTO' : 'MANUAL', fb: 'SP '+br((v[14]/100).toFixed(1))+' m³/h, saída '+br((v[6]/10).toFixed(1))+' %' },\n      { tag:'LSLL-101', estado: v[10] ? 'ATUADA' : 'normal', fb:'' },\n      { tag:'LSHH-102', estado: v[11] ? 'ATUADA' : 'normal', fb:'' } ],\n    alarmes: ativos };\n  node.status({fill: ativos.length ? 'red' : 'green', shape:'dot', text: ativos.length + ' alarme(s)'});\n  return [msg, {payload: v[0]/10, topic:'LT-101'}, {payload: v[1]/100, topic:'FT-101'}];\n} catch (e) { node.status({fill:'red',shape:'ring',text:'sem comunicação'}); return null; }\n",
+  "outputs": 3,
+  "x": 340,
+  "y": 120,
+  "wires": [
+   [
+    "tp"
+   ],
+   [
+    "c1"
+   ],
+   [
+    "c2"
+   ]
+  ]
+ },
+ {
+  "id": "tp",
+  "type": "ui-template",
+  "z": "tabh",
+  "group": "g1",
+  "page": "",
+  "ui": "",
+  "name": "Tabela de diagnóstico",
+  "order": 1,
+  "width": "7",
+  "height": "0",
+  "head": "",
+  "format": "<template>\n<div class=\"ihm\">\n  <table class=\"t\"><thead><tr><th>Tag</th><th>Descrição</th><th>Valor</th><th>Qualidade</th></tr></thead>\n   <tbody><tr v-for=\"s in (msg.payload||{}).sinais\" :key=\"s.tag\"><td><b>{{s.tag}}</b></td><td>{{s.desc}}</td><td>{{s.valor}}</td>\n   <td><span :class=\"s.q==='OK'?'ok':'bad'\">{{s.q}}</span></td></tr></tbody></table>\n  <table class=\"t\"><thead><tr><th>Equipamento</th><th>Comando / modo</th><th>Retorno</th></tr></thead>\n   <tbody><tr v-for=\"e in (msg.payload||{}).equip\" :key=\"e.tag\"><td><b>{{e.tag}}</b></td><td>{{e.estado}}</td><td>{{e.fb}}</td></tr></tbody></table>\n  <div class=\"alm\"><div class=\"h\">Alarmes ativos</div>\n   <div v-if=\"!((msg.payload||{}).alarmes||[]).length\" class=\"none\">Nenhum alarme</div>\n   <div v-for=\"a in (msg.payload||{}).alarmes\" :key=\"a\" class=\"a\">{{a}}</div></div>\n</div></template>\n<style>\n.nrdb-ui-template:has(.ihm){height:auto!important;grid-template-rows:auto!important;overflow:visible!important}\n.nrdb-layout-group--grid:has(.ihm){height:auto!important}\n.ihm{height:auto!important}\n.ihm{font-size:15px}.t{width:100%;border-collapse:collapse;margin-bottom:14px}.t th{text-align:left;background:#eef1f4;padding:6px 8px;font-weight:600}\n.t td{padding:6px 8px;border-bottom:1px solid #e3e7eb}.ok{background:#dff5e9;color:#11643c;padding:2px 8px;border-radius:4px;font-weight:600}\n.bad{background:#ffe1e1;color:#a11;padding:2px 8px;border-radius:4px;font-weight:700}.alm .h{font-weight:600;margin:4px 0}\n.alm .a{background:#ffe1e1;color:#8a0f0f;border-left:4px solid #d11;padding:6px 10px;margin:4px 0;font-weight:600}.none{color:#2b7a4b}\n</style>",
+  "storeOutMessages": true,
+  "passthru": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 600,
+  "y": 80,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "c1",
+  "type": "ui-chart",
+  "z": "tabh",
+  "group": "g2",
+  "name": "LT-101",
+  "label": "LT-101 (%)",
+  "order": 1,
+  "chartType": "line",
+  "category": "topic",
+  "categoryType": "msg",
+  "xAxisProperty": "",
+  "xAxisPropertyType": "timestamp",
+  "xAxisType": "time",
+  "xAxisFormatType": "auto",
+  "yAxisProperty": "payload",
+  "yAxisPropertyType": "msg",
+  "ymin": "0",
+  "ymax": "100",
+  "action": "append",
+  "stackSeries": false,
+  "pointShape": "false",
+  "pointRadius": 4,
+  "showLegend": false,
+  "removeOlder": "2",
+  "removeOlderUnit": "60",
+  "removeOlderPoints": "",
+  "colors": [
+   "#3b8cff"
+  ],
+  "textColor": [
+   "#666666"
+  ],
+  "textColorDefault": true,
+  "gridColor": [
+   "#e5e5e5"
+  ],
+  "gridColorDefault": true,
+  "width": "5",
+  "height": "4",
+  "interpolation": "linear",
+  "x": 580,
+  "y": 140,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "c2",
+  "type": "ui-chart",
+  "z": "tabh",
+  "group": "g2",
+  "name": "FT-101",
+  "label": "FT-101 (m³/h)",
+  "order": 2,
+  "chartType": "line",
+  "category": "topic",
+  "categoryType": "msg",
+  "xAxisProperty": "",
+  "xAxisPropertyType": "timestamp",
+  "xAxisType": "time",
+  "xAxisFormatType": "auto",
+  "yAxisProperty": "payload",
+  "yAxisPropertyType": "msg",
+  "ymin": "0",
+  "ymax": "10",
+  "action": "append",
+  "stackSeries": false,
+  "pointShape": "false",
+  "pointRadius": 4,
+  "showLegend": false,
+  "removeOlder": "2",
+  "removeOlderUnit": "60",
+  "removeOlderPoints": "",
+  "colors": [
+   "#22c58b"
+  ],
+  "textColor": [
+   "#666666"
+  ],
+  "textColorDefault": true,
+  "gridColor": [
+   "#e5e5e5"
+  ],
+  "gridColorDefault": true,
+  "width": "5",
+  "height": "4",
+  "interpolation": "linear",
+  "x": 580,
+  "y": 180,
+  "wires": [
+   []
+  ]
+ }
+]

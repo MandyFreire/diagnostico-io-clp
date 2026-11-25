@@ -1,0 +1,143 @@
+[
+ {
+  "id": "t",
+  "type": "tab",
+  "label": "Simulador TQ-101 / TQ-102"
+ },
+ {
+  "id": "c1",
+  "type": "comment",
+  "z": "t",
+  "name": "Campo simulado: TQ-101, XV-101, P-101, FT-101, FV-101, TQ-102",
+  "x": 330,
+  "y": 40,
+  "wires": []
+ },
+ {
+  "id": "i0",
+  "type": "inject",
+  "z": "t",
+  "name": "Partida",
+  "props": [],
+  "once": true,
+  "onceDelay": 0.5,
+  "repeat": "",
+  "x": 110,
+  "y": 100,
+  "wires": [
+   [
+    "f0"
+   ]
+  ]
+ },
+ {
+  "id": "f0",
+  "type": "function",
+  "z": "t",
+  "name": "Servidor Modbus TCP :5020",
+  "func": "\n// Servidor Modbus TCP do campo simulado (porta 5020)\nconst Modbus = global.get('Modbus'), net = global.get('net');\nconst old = global.get('srv'); if (old) { try { old.close(); } catch (e) {} }\nconst coils = Buffer.alloc(8), discrete = Buffer.alloc(8), input = Buffer.alloc(64), holding = Buffer.alloc(16);\nconst s = new net.Server(); new Modbus.server.TCP(s, { coils, discrete, input, holding }); s.listen(5020);\nglobal.set('srv', s); global.set('buf', { coils, discrete, input, holding });\nglobal.set('st', { L1: 50, L2: 40, xv: 0, fv: 0, run: 0, runT: 0, frz: {} });\nglobal.set('falhas', {});\nholding.writeUInt16BE(4000, 0);\nnode.status({ fill: 'green', shape: 'dot', text: 'Modbus TCP ouvindo na porta 5020' });\nreturn null;\n",
+  "outputs": 1,
+  "x": 330,
+  "y": 100,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "i1",
+  "type": "inject",
+  "z": "t",
+  "name": "Ciclo 0,1 s",
+  "props": [],
+  "once": true,
+  "onceDelay": 1,
+  "repeat": "0.1",
+  "x": 120,
+  "y": 170,
+  "wires": [
+   [
+    "f1"
+   ]
+  ]
+ },
+ {
+  "id": "f1",
+  "type": "function",
+  "z": "t",
+  "name": "Modelo do processo",
+  "func": "\n// Modelo do processo TQ-101 -> P-101 -> FV-101 -> TQ-102, passo de 0,1 s\nconst b = global.get('buf'); if (!b) return null;\nconst s = global.get('st'), F = global.get('falhas'), dt = 0.1;\nconst bit = (buf, i) => ((buf[i >> 3] >> (i & 7)) & 1) === 1;\nconst setBit = (buf, i, v) => { if (v) buf[i >> 3] |= (1 << (i & 7)); else buf[i >> 3] &= ~(1 << (i & 7)); };\nconst cmdXV = bit(b.coils, 0), cmdP = bit(b.coils, 1);\nconst aoFV = b.holding.readUInt16BE(0) / 1000;                 // mA\nconst fvCmd = Math.min(100, Math.max(0, (aoFV - 4) / 16 * 100));\n// XV-101: curso de 3 s\nconst xvAlvo = (cmdXV && F.XV101 !== 'nao_abre') ? 100 : 0;\ns.xv += Math.max(-100 / 3 * dt, Math.min(100 / 3 * dt, xvAlvo - s.xv));\n// FV-101: atraso de 1a ordem, constante de 2 s\nif (F.FV101 !== 'travada') s.fv += (fvCmd - s.fv) * dt / 2;\n// P-101: confirmação de operação 1 s após o comando\nif (cmdP && F.P101 !== 'nao_parte') s.runT += dt; else s.runT = 0;\ns.run = s.runT >= 1 ? 1 : 0;\n// vazões\nconst q = s.run && s.L1 > 0 ? 10 * s.fv / 100 : 0;              // m3/h, 0-10\nconst qin = 4 * s.xv / 100;                                     // %/s no TQ-101\ns.L1 = Math.min(100, Math.max(0, s.L1 + (qin - 0.4 * q) * dt));\nconst cons = s.L2 > 0 ? 1.8 : 0;                                // consumo do TQ-102, %/s\ns.L2 = Math.min(100, Math.max(0, s.L2 + (0.4 * q - cons) * dt));\n// sinais de campo\nconst mA = (v, max) => 4 + 16 * v / max;\nconst sinal = (tag, ma) => {\n  const f = F[tag];\n  if (f === 'aberto') return 0;\n  if (f === 'alto') return 22;\n  if (f === 'congelado') { if (s.frz[tag] === undefined) s.frz[tag] = ma; return s.frz[tag]; }\n  delete s.frz[tag]; return ma;\n};\nconst ai = [sinal('LT101', mA(s.L1, 100)), sinal('FT101', mA(q, 10)), sinal('ZT101', mA(s.fv, 100)), sinal('LT102', mA(s.L2, 100))];\nai.forEach((v, i) => b.input.writeUInt16BE(Math.round(v * 1000), i * 2));   // IR0..3 em uA\nsetBit(b.discrete, 0, s.xv >= 98 && F.ZSO101 !== 'quebrada');   // ZSO-101\nsetBit(b.discrete, 1, s.xv <= 2);                                // ZSC-101\nsetBit(b.discrete, 2, s.run === 1);                               // P-101 em operação\nsetBit(b.discrete, 3, s.L1 <= 5 || F.LSLL101 === 'travada_atuada'); // LSLL-101\nsetBit(b.discrete, 4, s.L2 >= 90);                                // LSHH-102\n// canal do instrutor (valores reais), IR10..14\n[s.L1 * 10, s.L2 * 10, q * 100, s.fv * 10, s.xv * 10].forEach((v, i) => b.input.writeUInt16BE(Math.round(v), 20 + i * 2));\nglobal.set('st', s);\nconst nf = Object.keys(F).length;\nnode.status({ fill: nf ? 'red' : 'blue', shape: 'dot', text: `TQ-101 ${s.L1.toFixed(1)}% | Q ${q.toFixed(2)} m3/h | TQ-102 ${s.L2.toFixed(1)}%${nf ? ' | falhas: ' + Object.entries(F).map(e => e.join('=')).join(', ') : ''}` });\nreturn null;\n",
+  "outputs": 1,
+  "x": 330,
+  "y": 170,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "c2",
+  "type": "comment",
+  "z": "t",
+  "name": "Instrutor: reset e injeção de falhas por HTTP",
+  "x": 220,
+  "y": 250,
+  "wires": []
+ },
+ {
+  "id": "h1",
+  "type": "http in",
+  "z": "t",
+  "name": "",
+  "url": "/sim/:acao",
+  "method": "post",
+  "upload": false,
+  "x": 140,
+  "y": 300,
+  "wires": [
+   [
+    "f2"
+   ]
+  ]
+ },
+ {
+  "id": "h2",
+  "type": "http in",
+  "z": "t",
+  "name": "",
+  "url": "/sim/:acao",
+  "method": "get",
+  "upload": false,
+  "x": 140,
+  "y": 350,
+  "wires": [
+   [
+    "f2"
+   ]
+  ]
+ },
+ {
+  "id": "f2",
+  "type": "function",
+  "z": "t",
+  "name": "Reset, falhas e estado",
+  "func": "\n// API do instrutor: /sim/reset, /sim/falha, /sim/limpar, /sim/estado\nconst s = global.get('st'), F = global.get('falhas');\nconst p = msg.req.params.acao, body = msg.payload || {};\nif (p === 'reset') { s.L1 = body.L1 ?? 50; s.L2 = body.L2 ?? 40; s.frz = {}; global.set('st', s); global.set('falhas', {}); }\nelse if (p === 'falha') { F[body.alvo] = body.tipo; global.set('falhas', F); }\nelse if (p === 'limpar') { global.set('falhas', {}); s.frz = {}; }\nmsg.payload = { estado: global.get('st'), falhas: global.get('falhas') };\nreturn msg;\n",
+  "outputs": 1,
+  "x": 380,
+  "y": 320,
+  "wires": [
+   [
+    "h3"
+   ]
+  ]
+ },
+ {
+  "id": "h3",
+  "type": "http response",
+  "z": "t",
+  "name": "",
+  "statusCode": "",
+  "headers": {},
+  "x": 590,
+  "y": 320,
+  "wires": []
+ }
+]

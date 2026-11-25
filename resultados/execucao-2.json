@@ -1,0 +1,119 @@
+[
+ {
+  "id": "T01",
+  "titulo": "Operação normal, 60 s",
+  "causa": "nenhuma",
+  "esperado": "LT-101 entre 30% e 70% (tolerância de 3 pontos); FT-101 em 5,0 ± 0,5 m³/h; nenhum alarme",
+  "resultado": "PASSOU",
+  "medido": "LT-101 de 28.4% a 71.4%; FT-101 de 5.00 a 5.00 m³/h; alarmes: 0",
+  "extras": ""
+ },
+ {
+  "id": "T02",
+  "titulo": "LT-101 em 0 mA (fio rompido)",
+  "causa": "LT-101 0 mA (fio rompido)",
+  "esperado": "Alarme de falha de sinal do LT-101 em até 1 s; XV-101 comandada a fechar; P-101 mantém o estado",
+  "resultado": "PASSOU",
+  "medido": "alarme em 0.1 s; XV-101 cmd 0; P-101 cmd 1→1",
+  "extras": "alarmes ativos: LT101_SINAL"
+ },
+ {
+  "id": "T03",
+  "titulo": "LT-101 em 22 mA (acima de 21 mA)",
+  "causa": "LT-101 22 mA (acima de 21 mA)",
+  "esperado": "Alarme de falha de sinal do LT-101 em até 1 s; XV-101 comandada a fechar; P-101 mantém o estado",
+  "resultado": "PASSOU",
+  "medido": "alarme em 0.2 s; XV-101 cmd 0; P-101 cmd 1→1",
+  "extras": "alarmes ativos: LT101_SINAL"
+ },
+ {
+  "id": "T04",
+  "titulo": "LT-101 congelado",
+  "causa": "LT-101 para de variar com o tanque em movimento",
+  "esperado": "Alarme de LT-101 congelado em até 15 s (janela) + 2 s; XV-101 comandada a fechar",
+  "resultado": "PASSOU",
+  "medido": "alarme em 14.7 s; XV-101 cmd 0; nível real 56.5%, LT-101 28.4%",
+  "extras": "alarmes ativos: LT101_SINAL, LT101_CONG"
+ },
+ {
+  "id": "T05",
+  "titulo": "Nível real cai com o LT-101 em falha",
+  "causa": "LSLL-101 atua (nível real ≤ 5%)",
+  "esperado": "P-101 desliga em até 1 s após a LSLL-101; alarme de nível muito baixo",
+  "resultado": "PASSOU",
+  "medido": "LSLL-101 atuou 32.6 s após a falha, nível real 4.9%; P-101 desligou 0.0 s depois",
+  "extras": "alarmes ativos: LSLL101, LT101_SINAL"
+ },
+ {
+  "id": "T06",
+  "titulo": "LSLL-101 atuada com LT-101 em nível normal",
+  "causa": "LSLL-101 atuada e LT-101 acima de 20%",
+  "esperado": "P-101 desliga em até 1 s (a chave prevalece); alarme de discrepância em até 3 s + 1 s",
+  "resultado": "PASSOU",
+  "medido": "P-101 desligou em 0.1 s; discrepância em 3.0 s; LT-101 36.1%",
+  "extras": "alarmes ativos: LSLL101, LT101_SINAL, LT101_X_LSLL"
+ },
+ {
+  "id": "T07",
+  "titulo": "XV-101 não abre",
+  "causa": "XV-101 comandada a abrir sem confirmação do ZSO-101",
+  "esperado": "Alarme de falha ao abrir em 10 s ± 1 s após o comando; comando de abertura retirado",
+  "resultado": "PASSOU",
+  "medido": "alarme 9.7 s após o comando; XV-101 cmd 0; abertura real 0%",
+  "extras": "alarmes ativos: XV101_ABRIR"
+ },
+ {
+  "id": "T08",
+  "titulo": "ZSO-101 não sinaliza (válvula abre)",
+  "causa": "XV-101 comandada a abrir sem confirmação do ZSO-101",
+  "esperado": "Alarme de falha ao abrir em 10 s ± 1 s após o comando; comando de abertura retirado",
+  "resultado": "PASSOU",
+  "medido": "alarme 9.8 s após o comando; XV-101 cmd 0; abertura real 87%",
+  "extras": "alarmes ativos: XV101_ABRIR"
+ },
+ {
+  "id": "T09",
+  "titulo": "P-101 sem confirmação de operação",
+  "causa": "P-101 comandada e sem retorno de operação",
+  "esperado": "Alarme de falha ao partir em 5 s ± 1 s; comando da P-101 retirado; FV-101 fechada (saída 0%)",
+  "resultado": "PASSOU",
+  "medido": "alarme em 5.1 s; P-101 cmd 0; saída FIC-101 0%",
+  "extras": "alarmes ativos: P101_PARTIR"
+ },
+ {
+  "id": "T10",
+  "titulo": "FT-101 em 0 mA (fio rompido)",
+  "causa": "FT-101 fora da NE 43",
+  "esperado": "Alarme de falha de sinal em até 1 s; FIC-101 vai para manual; saída mantida (± 1 ponto)",
+  "resultado": "PASSOU",
+  "medido": "alarme em 0.1 s; FIC-101 manual; saída 50% → 50%",
+  "extras": "alarmes ativos: FT101_SINAL"
+ },
+ {
+  "id": "T11",
+  "titulo": "FV-101 travada com mudança de setpoint (5 → 8 m³/h)",
+  "causa": "Saída da FIC-101 e ZT-101 diferem mais de 10%",
+  "esperado": "Alarme de desvio de posição em até 10 s após o desvio passar de 10% (prazo total 13 s)",
+  "resultado": "PASSOU",
+  "medido": "alarme em 10.1 s; saída 100%, ZT-101 50%",
+  "extras": "alarmes ativos: FV101_DESVIO"
+ },
+ {
+  "id": "T12",
+  "titulo": "Nível muito alto no TQ-102",
+  "causa": "LSHH-102 atua",
+  "esperado": "P-101 desliga e FV-101 fecha em até 1 s; alarme de nível muito alto",
+  "resultado": "PASSOU",
+  "medido": "LSHH-102 atuou com nível real 90.1%; P-101 e FV-101 em 0.0 s",
+  "extras": "alarmes ativos: LSHH102"
+ },
+ {
+  "id": "T13",
+  "titulo": "LT-102 em 0 mA (fio rompido)",
+  "causa": "LT-102 fora da NE 43",
+  "esperado": "Alarme de falha de sinal em até 1 s; nenhuma ação na P-101 e na XV-101",
+  "resultado": "PASSOU",
+  "medido": "alarme em 0.1 s; P-101 cmd 1→1",
+  "extras": "alarmes ativos: LT102_SINAL"
+ }
+]

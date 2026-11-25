@@ -1,0 +1,5 @@
+node_modules/
+.node-red*
+*.backup
+.config*.json
+resultado_rt001.json
