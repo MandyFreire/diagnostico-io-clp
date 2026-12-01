@@ -1,5 +1,7 @@
 # Diagnóstico de I/O na lógica: do P&ID ao teste
 
+[![RT-001](https://github.com/MandyFreire/diagnostico-io-clp/actions/workflows/rt001.yml/badge.svg)](https://github.com/MandyFreire/diagnostico-io-clp/actions/workflows/rt001.yml) · [relatório da última execução](https://mandyfreire.github.io/diagnostico-io-clp/)
+
 Projeto exemplo de diagnóstico de I/O em lógica de controle, com os documentos de engenharia e uma bancada de teste em software que verifica cada diagnóstico contra o memorial descritivo.
 
 A ideia central: diagnóstico de I/O não é uma rotina acrescentada no fim do programa. Ele nasce nos documentos e desce até o teste:
@@ -63,6 +65,12 @@ node controlador.js               # terminal 2: controlador
 npx node-red -s settings_hmi.js   # terminal 3: supervisório (opcional)
 node roteiro.js                   # terminal 4: roda os 13 casos (cerca de 5 min)
 ```
+
+### Teste automático a cada alteração
+
+O RT-001 também roda sozinho no GitHub Actions (`.github/workflows/rt001.yml`). A cada alteração no repositório, um servidor do GitHub sobe o simulador de campo e o controlador, executa os 13 casos e publica o [relatório](https://mandyfreire.github.io/diagnostico-io-clp/) no GitHub Pages. Se algum caso falhar, a execução fica vermelha e o selo no topo deste README muda.
+
+É a mesma prática de integração contínua usada em software, aplicada à lógica de controle: nenhuma mudança na lógica passa sem que todos os diagnósticos sejam verificados de novo. Para rodar o mesmo fluxo localmente (Linux, macOS ou Git Bash): `bash bancada/rodar-rt001.sh`.
 
 ### API do instrutor (simulador)
 

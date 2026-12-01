@@ -1,0 +1,67 @@
+name: RT-001
+
+# Roda o roteiro de teste a cada alteração na lógica, nos fluxos ou no roteiro,
+# e publica o relatório no GitHub Pages.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: rt001
+  cancel-in-progress: false
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bancada/package.json
+
+      - name: Instalar a bancada
+        working-directory: bancada
+        run: npm install --no-audit --no-fund
+
+      - name: Rodar o RT-001 (13 casos)
+        id: rt001
+        working-directory: bancada
+        run: bash rodar-rt001.sh
+
+      - name: Guardar logs da bancada
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-bancada
+          path: |
+            bancada/sim.log
+            bancada/controlador.log
+            bancada/resultado_rt001.json
+
+      - name: Preparar a página
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publicar:
+    needs: teste
+    if: always() && github.ref == 'refs/heads/main' && needs.teste.result != 'cancelled'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

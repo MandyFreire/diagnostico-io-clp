@@ -3,3 +3,6 @@ node_modules/
 *.backup
 .config*.json
 resultado_rt001.json
+sim.log
+controlador.log
+site/
