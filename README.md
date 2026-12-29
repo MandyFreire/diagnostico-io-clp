@@ -1,5 +1,7 @@
 # Diagnóstico de I/O na lógica: do P&ID ao teste
 
+**Primeira vez por aqui?** Comece pelo [COMECE_AQUI.md](COMECE_AQUI.md). Em 5 minutos, sem instalar nada, você vê como cada falha de sinal vira um teste.
+
 [![RT-001](https://github.com/MandyFreire/diagnostico-io-clp/actions/workflows/rt001.yml/badge.svg)](https://github.com/MandyFreire/diagnostico-io-clp/actions/workflows/rt001.yml) · [relatório da última execução](https://mandyfreire.github.io/diagnostico-io-clp/)
 
 Projeto exemplo de diagnóstico de I/O em lógica de controle, com os documentos de engenharia e uma bancada de teste em software que verifica cada diagnóstico contra o memorial descritivo.
